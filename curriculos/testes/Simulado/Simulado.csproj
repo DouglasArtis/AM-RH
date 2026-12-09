@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- A mesma API, trocando só o acesso ao banco por um simulado em arquivo. Serve apenas para os testes. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../api/**/*.cs" Exclude="../../api/Dados/SqlBanco.cs;../../api/bin/**;../../api/obj/**" />
+  </ItemGroup>
+
+</Project>

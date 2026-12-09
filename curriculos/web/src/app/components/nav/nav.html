@@ -1,0 +1,72 @@
+@if (notice(); as n) {
+  <aside class="notice frame" aria-label="Aviso">
+    <p>{{ n.text }} <a [routerLink]="n.link" (click)="close()">{{ n.action }}</a></p>
+  </aside>
+}
+<header class="top">
+  <div class="bar frame">
+    <a class="brand" [routerLink]="store.isReception() ? '/candidatos' : '/hoje'" (click)="close()">A.M RH</a>
+
+    <nav id="menu" class="menu" [class.open]="drawer()" aria-label="Principal">
+      <ul class="links">
+        @if (store.isReception()) {
+          <li><a class="nav-item" routerLink="/candidatos" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="close()">Candidatos</a></li>
+        } @else {
+        <li><a class="nav-item" routerLink="/hoje" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="close()">Hoje
+          @if (store.pending().length) { <b class="count" title="Pendências">{{ store.pending().length }}</b> }</a></li>
+        <li>
+          <button type="button" class="nav-item stages-toggle" [class.active]="onCandidates()" [attr.aria-expanded]="panel()" aria-controls="stages" (click)="panel.set(!panel())">
+            Candidatos <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+          @if (panel()) {
+            <div class="mega frame" id="stages">
+              <section aria-labelledby="open-title">
+                <h2 id="open-title">Em andamento</h2>
+                <ul>
+                  @for (s of open; track s) { <li><button type="button" class="stage" (click)="show(s)">
+                    <i class="bi bi-{{ stages[s].icon }}" aria-hidden="true"></i><span><strong>{{ s }}</strong><small>{{ stages[s].about }}</small></span><b>{{ count(s) }}</b></button></li> }
+                </ul>
+              </section>
+              <section aria-labelledby="closed-title">
+                <h2 id="closed-title">Encerrados</h2>
+                <ul>
+                  @for (s of closed; track s) { <li><button type="button" class="stage" (click)="show(s)">
+                    <i class="bi bi-{{ stages[s].icon }}" aria-hidden="true"></i><span><strong>{{ s }}</strong><small>{{ stages[s].about }}</small></span><b>{{ count(s) }}</b></button></li> }
+                  <li><button type="button" class="stage" (click)="show('')">
+                    <i class="bi bi-arrow-right" aria-hidden="true"></i><span><strong>Ver todos</strong><small>Buscar em todos os currículos</small></span><b>{{ store.candidates().length }}</b></button></li>
+                </ul>
+              </section>
+              <section aria-labelledby="next-nav-title">
+                <h2 id="next-nav-title">Próxima entrevista</h2>
+                @if (next(); as x) {
+                  <a class="feature" [routerLink]="['/candidatos', x.candidate.id]" (click)="close()">
+                    <span class="feature-tag">{{ dayLabel(x.interview.data) }}, {{ time(x.interview.data) }}</span>
+                    <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                    <strong>{{ x.candidate.nome }}</strong>
+                    <span>{{ x.interview.tipo }} para {{ cargoText(x.candidate) }}</span>
+                  </a>
+                } @else { <p class="feature-empty">Nenhuma entrevista marcada.</p> }
+                <a class="stage" routerLink="/agenda" (click)="close()">
+                  <i class="bi bi-arrow-right" aria-hidden="true"></i><span><strong>Agenda completa</strong><small>Todas as entrevistas e testes</small></span></a>
+              </section>
+            </div>
+          }
+        </li>
+        <li><a class="nav-item" routerLink="/agenda" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="close()">Agenda</a></li>
+        @if (store.isAdmin()) { <li><a class="nav-item" routerLink="/usuarios" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="close()">Usuários</a></li> }
+        }
+      </ul>
+      <div class="account">
+        @if (store.user(); as user) { <p class="who"><strong>{{ user.nome }}</strong><small>{{ user.perfil }}</small></p> }
+        <button type="button" class="icon-btn" (click)="toggleTheme()" [attr.aria-label]="dark() ? 'Modo claro' : 'Modo escuro'" [title]="dark() ? 'Modo claro' : 'Modo escuro'">
+          <i class="bi" [class.bi-moon]="!dark()" [class.bi-brightness-high]="dark()" aria-hidden="true"></i></button>
+        <button type="button" class="icon-btn" (click)="changePassword()" aria-label="Trocar senha" title="Trocar senha"><i class="bi bi-key" aria-hidden="true"></i></button>
+        <button type="button" class="icon-btn" (click)="logout()" aria-label="Sair" title="Sair"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></button>
+      </div>
+    </nav>
+
+    <button type="button" class="btn btn-primary new" (click)="create()" title="Novo candidato (tecla N)" aria-label="Novo candidato">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i> <span>Novo candidato</span></button>
+    <button type="button" class="icon-btn menu-toggle" [attr.aria-expanded]="drawer()" aria-controls="menu" [attr.aria-label]="drawer() ? 'Fechar menu' : 'Abrir menu'" (click)="toggleDrawer()">
+      <i class="bi" [class.bi-list]="!drawer()" [class.bi-x-lg]="drawer()" aria-hidden="true"></i></button>
+  </div>
+</header>

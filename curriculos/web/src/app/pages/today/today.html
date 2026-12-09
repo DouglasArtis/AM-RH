@@ -1,0 +1,50 @@
+<div class="page">
+  <header class="hero">
+    <h1>Hoje</h1>
+    <p>{{ date }}</p>
+  </header>
+
+  <section class="panel" aria-labelledby="path-title">
+    <h2 id="path-title">Onde estão os candidatos</h2>
+    <ol class="pipeline">
+      @for (s of trail; track s) {
+        <li [class.empty]="!count(s)"><button type="button" (click)="store.show(s)"><b>{{ count(s) }}</b><span>{{ s }}</span></button></li>
+      }
+    </ol>
+    <div class="exits">
+      @for (s of exits; track s) { <button type="button" (click)="store.show(s)">{{ s }} <b>{{ count(s) }}</b></button> }
+    </div>
+  </section>
+
+  <div class="today-grid">
+    <section class="panel" aria-labelledby="next-title">
+      <h2 id="next-title">Próximas entrevistas</h2>
+      @for (group of upcoming(); track group.day) {
+        <h3>{{ group.label }}</h3>
+        <ul class="timeline">
+          @for (x of group.items; track x.candidate.id + '-' + x.interview.id) {
+            <li><a [routerLink]="['/candidatos', x.candidate.id]">
+              <time>{{ time(x.interview.data) }}</time>
+              <span><strong>{{ x.candidate.nome }}</strong><small>{{ cargoText(x.candidate) }}</small></span>
+              <span class="tag">{{ x.interview.tipo }}</span>
+            </a></li>
+          }
+        </ul>
+      } @empty {
+        <p class="empty-note">Nenhuma entrevista marcada. Para agendar, abra um candidato.</p>
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="pending-title">
+      <h2 id="pending-title">Esperando por você</h2>
+      <ul class="pending">
+        @for (item of store.pending(); track $index) {
+          <li>
+            <span><strong>{{ item.candidate.nome }}</strong><small>{{ item.why }}</small></span>
+            <button type="button" class="btn btn-sm btn-soft" (click)="act(item.candidate.id, item.interviewId)">{{ item.action }}</button>
+          </li>
+        } @empty { <li class="empty-note">Tudo em dia.</li> }
+      </ul>
+    </section>
+  </div>
+</div>

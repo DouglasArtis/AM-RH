@@ -1,0 +1,30 @@
+<dialog appModal class="popup" (cancel)="$event.preventDefault(); close()" aria-labelledby="status-title">
+  <form (ngSubmit)="save()">
+    <header><h2 id="status-title">{{ title() }}</h2><button type="button" class="btn-close" aria-label="Fechar" (click)="close()"></button></header>
+    <div class="body">
+      <p class="text-body-secondary">{{ store.find(id())?.nome }}</p>
+      @if (status() === 'Não admitido') {
+        <fieldset><legend>Motivo *</legend>
+          <div class="chips">@for (r of store.options().motivos; track r) {
+            <label><input type="radio" name="motivo" [value]="r" [(ngModel)]="change.motivo" /><span>{{ r }}</span></label> }</div>
+        </fieldset>
+      }
+      @if (status() === 'Possíveis candidatos') {
+        <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="autorizou" [(ngModel)]="change.autorizou" />
+          <span class="form-check-label">O candidato autorizou a empresa a manter o currículo</span></label>
+        @if (change.autorizou) {
+          <label class="form-label d-block">Data da autorização *<input class="form-control" type="date" name="autorizouEm" [(ngModel)]="change.autorizouEm" [max]="today" /></label>
+        }
+        <p class="small text-body-secondary">{{ change.autorizou ? 'O cadastro volta para revisão em 12 meses.' : 'Sem autorização, o cadastro volta para revisão em 6 meses.' }}</p>
+      }
+      <label class="form-label d-block">Observação{{ change.motivo === 'Outro' ? ' *' : '' }}
+        <textarea class="form-control" name="obs" rows="3" [(ngModel)]="change.obs" maxlength="4000"></textarea></label>
+      <p class="small text-body-secondary mb-0">Registre apenas critérios ligados à vaga. O candidato pode pedir acesso a estas anotações.</p>
+    </div>
+    <footer>
+      @if (error()) { <p class="text-danger w-100 m-0" role="alert">{{ error() }}</p> }
+      <button type="button" class="btn btn-soft" (click)="close()">Cancelar</button>
+      <button class="btn btn-primary" [disabled]="busy()">Confirmar</button>
+    </footer>
+  </form>
+</dialog>

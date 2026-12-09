@@ -1,0 +1,82 @@
+<div class="page narrow">
+  <header class="page-head split-head">
+    <div><h1>Usuários</h1><p>Quem pode entrar no sistema.</p></div>
+    <button type="button" class="btn btn-primary" (click)="open()">Novo usuário</button>
+  </header>
+  @if (error()) { <p class="alert alert-danger" role="alert">{{ error() }}
+    <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="load()">Tentar novamente</button></p> }
+  <ul class="accounts">
+    @for (u of users(); track u.id) {
+      <li [class.off]="!u.ativo">
+        <span><strong>{{ u.nome }}</strong><small>{{ u.login }}, {{ u.perfil }}</small></span>
+        <span class="flags">
+          @if (!u.ativo) { <span class="status">Desativado</span> }
+          @else if (u.bloqueado) { <span class="status">Bloqueado por 15 min</span> }
+          @else if (u.trocarSenha) { <span class="status">Senha temporária</span> }
+        </span>
+        <span class="actions">
+          <button type="button" class="btn btn-sm btn-soft" (click)="open(u)">Editar</button>
+          @if (u.login !== store.user()?.login) { <button type="button" class="btn btn-sm btn-link" (click)="confirming.set(u)">Nova senha</button> }
+        </span>
+      </li>
+    }
+  </ul>
+</div>
+
+@if (form(); as f) {
+  <dialog appModal class="popup" (cancel)="$event.preventDefault(); form.set(null)" aria-labelledby="user-title">
+    <form (ngSubmit)="save()">
+      <header><h2 id="user-title">{{ f.id ? 'Editar usuário' : 'Novo usuário' }}</h2><button type="button" class="btn-close" aria-label="Fechar" (click)="form.set(null)"></button></header>
+      <div class="body">
+        <label class="form-label d-block">Nome<input class="form-control" name="nome" [(ngModel)]="f.nome" maxlength="100" /></label>
+        <label class="form-label d-block">Usuário para entrar
+          <input class="form-control" name="login" [(ngModel)]="f.login" maxlength="50" [disabled]="!!f.id" autocapitalize="none" autocomplete="off" placeholder="Ex.: maria.silva" /></label>
+        <fieldset [disabled]="!!f.id && f.login === store.user()?.login"><legend>Perfil</legend>
+          <div class="chips">
+            @for (p of profiles; track p) { <label><input type="radio" name="perfil" [value]="p" [(ngModel)]="f.perfil" /><span>{{ p }}</span></label> }
+          </div>
+          <p class="small text-body-secondary">{{ about[f.perfil] }}</p>
+        </fieldset>
+        @if (f.id && f.login !== store.user()?.login) {
+          <label class="form-check"><input class="form-check-input" type="checkbox" name="ativo" [(ngModel)]="f.ativo" />
+            <span class="form-check-label">Pode entrar no sistema</span></label>
+        }
+        @if (formError()) { <p class="alert alert-danger py-2 mt-3 mb-0" role="alert">{{ formError() }}</p> }
+      </div>
+      <footer>
+        <button type="button" class="btn btn-soft" (click)="form.set(null)">Cancelar</button>
+        <button class="btn btn-primary" [disabled]="busy()">{{ f.id ? 'Salvar usuário' : 'Criar usuário' }}</button>
+      </footer>
+    </form>
+  </dialog>
+}
+
+@if (confirming(); as u) {
+  <dialog appModal class="popup" (cancel)="$event.preventDefault(); confirming.set(null)" aria-labelledby="reset-title">
+    <form (ngSubmit)="reset(u)">
+      <header><h2 id="reset-title">Gerar nova senha</h2><button type="button" class="btn-close" aria-label="Fechar" (click)="confirming.set(null)"></button></header>
+      <div class="body"><p>A senha atual de {{ u.nome }} deixa de valer e as sessões abertas são encerradas.</p>
+        @if (formError()) { <p class="alert alert-danger py-2" role="alert">{{ formError() }}</p> }</div>
+      <footer>
+        <button type="button" class="btn btn-soft" (click)="confirming.set(null)">Cancelar</button>
+        <button class="btn btn-primary" [disabled]="busy()">Gerar nova senha</button>
+      </footer>
+    </form>
+  </dialog>
+}
+
+@if (secret(); as s) {
+  <dialog appModal class="popup" (cancel)="$event.preventDefault()" aria-labelledby="secret-title">
+    <form (ngSubmit)="secret.set(null)">
+      <header><h2 id="secret-title">Senha temporária</h2></header>
+      <div class="body">
+        <p>Entregue a {{ s.name }} (usuário <b>{{ s.login }}</b>). Ela não será mostrada de novo e precisa ser trocada no primeiro acesso.</p>
+        <p class="secret"><code>{{ s.password }}</code></p>
+      </div>
+      <footer>
+        <button type="button" class="btn btn-soft" (click)="copy(s.password)">Copiar</button>
+        <button class="btn btn-primary">Já anotei</button>
+      </footer>
+    </form>
+  </dialog>
+}

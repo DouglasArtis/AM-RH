@@ -1,0 +1,35 @@
+<dialog appModal class="popup" (cancel)="$event.preventDefault(); close()" aria-labelledby="interview-title">
+  <form (ngSubmit)="save()">
+    <header><h2 id="interview-title">{{ interviewId() ? 'Entrevista' : 'Agendar entrevista' }}</h2><button type="button" class="btn-close" aria-label="Fechar" (click)="close()"></button></header>
+    <div class="body">
+      <p class="text-body-secondary">{{ store.find(id())?.nome }}</p>
+      <div class="row g-3 mb-3">
+        <label class="col-7 form-label">Data *<input class="form-control" type="date" name="date" [(ngModel)]="date" required /></label>
+        <label class="col-5 form-label">Hora *<input class="form-control" type="time" name="hour" [(ngModel)]="hour" required /></label>
+      </div>
+      @if (conflict(); as other) { <p class="hint-warn"><i class="bi bi-exclamation-circle"></i> Já há entrevista às {{ other.time }} com {{ other.name }}.</p> }
+      <fieldset><legend>Tipo</legend><div class="chips">@for (t of store.options().tipos; track t) {
+        <label><input type="radio" name="tipo" [value]="t" [(ngModel)]="i.tipo" /><span>{{ t }}</span></label> }</div></fieldset>
+      <label class="form-label d-block">Entrevistador<input class="form-control" name="quem" [(ngModel)]="i.quem" maxlength="100" list="people" /></label>
+      <datalist id="people">@for (v of interviewers(); track v) { <option [value]="v"></option> }</datalist>
+      @if (interviewId() && locked()) {
+        <p class="small text-body-secondary">Resultado: {{ i.resultado }}. Depois da aprovação ele não muda.</p>
+      } @else if (interviewId()) {
+        <fieldset><legend>Resultado</legend><div class="chips">@for (r of store.options().resultados; track r) {
+          <label><input type="radio" name="resultado" [value]="r" [(ngModel)]="i.resultado" /><span>{{ r }}</span></label> }</div></fieldset>
+      }
+      <label class="form-label d-block mb-0">Observações<textarea class="form-control" name="obs" rows="4" [(ngModel)]="i.obs" maxlength="4000" placeholder="Pontos ligados à vaga: experiência, horário, cursos…"></textarea></label>
+    </div>
+    <footer>
+      @if (error()) { <p class="text-danger w-100 m-0" role="alert">{{ error() }}</p> }
+      @if (leaving()) {
+        <span class="me-auto fw-semibold" role="alert">Descartar as alterações?</span>
+        <button type="button" class="btn btn-soft" (click)="leaving.set(false)">Continuar</button>
+        <button type="button" class="btn btn-primary" (click)="discard()">Descartar</button>
+      } @else {
+        <button type="button" class="btn btn-soft" (click)="close()">Cancelar</button>
+        <button class="btn btn-primary" [disabled]="busy()">{{ interviewId() ? 'Salvar entrevista' : 'Agendar' }}</button>
+      }
+    </footer>
+  </form>
+</dialog>

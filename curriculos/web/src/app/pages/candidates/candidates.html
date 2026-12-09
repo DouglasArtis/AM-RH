@@ -1,0 +1,57 @@
+<div class="split" [class.has-selection]="selected()">
+  <section class="list-pane" aria-label="Lista de candidatos">
+    <div class="list-head">
+      <h1>Candidatos</h1>
+      <label class="search"><i class="bi bi-search"></i>
+        <input #search type="search" [ngModel]="f().q" (ngModelChange)="set('q', $event)" placeholder="Nome, telefone ou algo do currículo"
+          aria-label="Buscar candidatos" (keydown.enter)="openFirst()" />
+        <kbd title="Pressione / para buscar">/</kbd></label>
+      <div class="filter-row">
+        <select class="form-select form-select-sm" aria-label="Situação" [ngModel]="f().status" (ngModelChange)="set('status', $event)">
+          <option value="">Todas as situações</option>@for (s of statuses(); track s) { <option>{{ s }}</option> }
+        </select>
+        <button type="button" class="btn btn-sm btn-soft" (click)="more.set(!more())" [attr.aria-expanded]="more()">
+          <i class="bi bi-sliders"></i> Filtros@if (extra()) { ({{ extra() }}) }</button>
+      </div>
+      @if (more()) {
+        <div class="filter-more">
+          <div class="chips chips-sm" role="group" aria-label="Cargos (mostra quem tem qualquer um dos marcados)">
+            @for (g of store.options().cargos; track g) {
+              <label><input type="checkbox" [checked]="f().cargos.includes(g)" (change)="toggleCargo(g, $any($event.target).checked)" /><span>{{ g }}</span></label>
+            }
+          </div>
+          <select class="form-select form-select-sm" aria-label="Escolaridade" [ngModel]="f().escolaridade" (ngModelChange)="set('escolaridade', $event)">
+            <option value="">Toda escolaridade</option>@for (v of store.options().escolaridades; track v) { <option>{{ v }}</option> }</select>
+          <select class="form-select form-select-sm" aria-label="Cidade ou bairro" [ngModel]="f().cidade" (ngModelChange)="set('cidade', $event)">
+            <option value="">Todas as cidades</option>@for (v of values('cidade'); track v) { <option>{{ v }}</option> }</select>
+        </div>
+      }
+      <p class="result-count" aria-live="polite">{{ results().length }} de {{ store.candidates().length }}
+        @if (filtering()) { <button type="button" class="btn btn-link btn-sm p-0" (click)="clear()">Limpar busca e filtros</button> }</p>
+    </div>
+    <ul class="people">
+      @for (r of results(); track r.c.id) {
+        <li><a [routerLink]="['/candidatos', r.c.id]" [class.active]="r.c.id === selected()?.id" [attr.aria-current]="r.c.id === selected()?.id ? 'page' : null">
+          <span class="avatar" aria-hidden="true">{{ initials(r.c.nome) }}</span>
+          <span class="who"><strong>{{ r.c.nome }}</strong><small>{{ cargoText(r.c) }}</small>
+            @if (r.snippet) { <em>No currículo: {{ r.snippet }}</em> }</span>
+          <span class="status" [attr.data-status]="r.c.status">{{ r.c.status }}</span>
+        </a></li>
+      } @empty {
+        <li class="empty-note">{{ store.candidates().length ? 'Nenhum candidato encontrado. Tente outro termo ou limpe os filtros.' : 'Nenhum currículo cadastrado ainda.' }}</li>
+      }
+    </ul>
+  </section>
+  <section class="detail-pane">
+    @if (selected(); as c) {
+      <a class="back" routerLink="/candidatos"><i class="bi bi-chevron-left"></i> Candidatos</a>
+      @for (one of [c]; track one.id) { <app-dossier [candidate]="one" /> }
+    } @else {
+      <div class="blank">
+        <i class="bi bi-person-vcard"></i>
+        <p>{{ id() && store.candidates().length ? 'Este cadastro não está disponível.' : store.candidates().length ? 'Escolha um candidato para ver as etapas e o currículo.' : 'Cadastre um currículo para começar.' }}</p>
+        <button type="button" class="btn btn-primary" (click)="store.modal.set({ kind: 'profile' })">Novo candidato</button>
+      </div>
+    }
+  </section>
+</div>

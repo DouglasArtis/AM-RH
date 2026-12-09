@@ -1,0 +1,236 @@
+@let c = candidate();
+<article class="dossier">
+  <header class="person">
+    <span class="avatar large" aria-hidden="true">{{ initials(c.nome) }}</span>
+    <div class="person-id">
+      <h2>{{ c.nome }}</h2>
+      <p>{{ cargoText(c) }}@if (c.cidade) {, {{ c.cidade }}}</p>
+      <p class="contact">
+        <button type="button" (click)="copy(c.telefone, 'Telefone copiado')" title="Copiar telefone"><i class="bi bi-telephone"></i> {{ c.telefone }}</button>
+        @if (c.email) { <button type="button" (click)="copy(c.email, 'E-mail copiado')" title="Copiar e-mail"><i class="bi bi-envelope"></i> {{ c.email }}</button> }
+      </p>
+    </div>
+    @if (full()) {
+      <div class="person-actions">
+        <button type="button" class="btn btn-soft" (click)="edit()"><i class="bi bi-pencil"></i> Editar dados</button>
+      </div>
+    }
+  </header>
+  <app-presence />
+
+  @if (exited()) {
+    <div class="outcome">
+      <div><strong>{{ c.status }} desde {{ brDate(c.desde) }}</strong>
+        @if (c.motivo) { <p>Motivo: {{ c.motivo }}</p> }
+        @if (c.obs) { <p>{{ c.obs }}</p> }
+        @if (c.status === 'Possíveis candidatos') { <p>{{ c.autorizou ? 'Autorizou manter o currículo em ' + brDate(c.autorizouEm) : 'Sem autorização registrada para manter o currículo' }}</p> }
+      </div>
+      @if (full()) {
+        @if (confirming() === 'reabrir') {
+          <span role="alert">Reabrir e voltar para a triagem?</span>
+          <button type="button" class="btn btn-sm btn-soft" (click)="confirming.set('')">Voltar</button>
+          <button type="button" class="btn btn-sm btn-primary" (click)="moveTo('Triagem')" [disabled]="busy()">Confirmar</button>
+        } @else {
+          <button type="button" class="btn btn-sm btn-soft" (click)="confirming.set('reabrir')">Reabrir (volta para triagem)</button>
+        }
+      }
+    </div>
+  }
+  @if (expired()) {
+    <div class="outcome warn" role="alert">
+      <div><strong>Prazo de guarda vencido em {{ brDate(c.revisarEm) }}</strong>
+        <p>{{ store.isAdmin() ? 'Exclua o cadastro ou registre uma nova autorização.' : 'Registre uma nova autorização ou peça ao administrador para excluir.' }}</p></div>
+      <button type="button" class="btn btn-sm btn-soft" (click)="close('Possíveis candidatos')">Registrar autorização</button>
+    </div>
+  }
+
+  <section class="flow" aria-label="Passo a passo">
+    <ol>
+      @for (s of steps(); track s.title; let n = $index) {
+        <li [class]="s.state" [attr.aria-current]="s.state === 'current' ? 'step' : null">
+          <button type="button" class="step-head" [disabled]="!s.openable" [attr.aria-expanded]="s.openable ? open() === n : null"
+            (click)="open.set(open() === n ? -1 : n)">
+            <b aria-hidden="true">@if (s.state === 'done') { <i class="bi bi-check-lg"></i> } @else if (s.state === 'current') { {{ n + 1 }} } @else { <i class="bi bi-lock"></i> }</b>
+            <span><strong>{{ n + 1 }}. {{ s.title }}</strong><small>{{ s.note }}</small></span>
+            @if (s.openable) { <i class="bi chevron" [class.bi-chevron-up]="open() === n" [class.bi-chevron-down]="open() !== n" aria-hidden="true"></i> }
+          </button>
+
+          @if (s.openable && open() === n) {
+            <div class="step-body">
+              @switch (n) {
+                @case (0) {
+                  @if (c.arquivoId) {
+                    <p><i class="bi bi-paperclip"></i> Currículo anexado: {{ c.arquivo }}</p>
+                  } @else if (full() || c.status === 'Novo') {
+                    <label class="drop">
+                      <i class="bi bi-file-earmark-arrow-up"></i><strong>{{ busy() ? 'Enviando…' : 'Anexar currículo' }}</strong>
+                      <small>PDF, Word ou foto, até 10 MB</small>
+                      <input type="file" [accept]="accept" (change)="attach($any($event.target))" />
+                    </label>
+                  }
+                  @if (c.status === 'Novo') {
+                    <div class="step-actions">
+                      @if (confirming() === 'enviar') {
+                        <span role="alert">Enviar este currículo para a triagem?</span>
+                        <button type="button" class="btn btn-soft" (click)="confirming.set('')">Voltar</button>
+                        <button type="button" class="btn btn-primary" (click)="moveTo('Triagem')" [disabled]="busy() || !c.arquivoId">Confirmar envio</button>
+                      } @else {
+                        <button type="button" class="btn btn-primary" (click)="confirming.set('enviar')" [disabled]="busy() || !c.arquivoId">Enviar para triagem</button>
+                        @if (!c.arquivoId) { <span class="hint-warn">Anexe o currículo para liberar o envio.</span> }
+                      }
+                    </div>
+                  }
+                }
+                @case (1) {
+                  @if (c.status !== 'Triagem') {
+                    <p>O perfil seguiu para entrevista.</p>
+                  } @else if (full()) {
+                    <p>Leia o currículo abaixo. Se o perfil servir para a vaga, agende a entrevista.</p>
+                    <div class="step-actions"><button type="button" class="btn btn-primary" (click)="schedule()"><i class="bi bi-calendar-plus"></i> Agendar entrevista</button></div>
+                  } @else {
+                    <p>Enviado. Agora o RH avalia o currículo.</p>
+                  }
+                }
+                @case (2) {
+                  <ol class="interviews">
+                    @for (i of interviews(); track i.id) {
+                      <li>
+                        <div class="interview-head">
+                          <strong>{{ dayLabel(i.data) }} às {{ time(i.data) }}</strong>
+                          <span class="status" [attr.data-status]="i.resultado">{{ i.resultado }}</span>
+                        </div>
+                        <p class="text-body-secondary">{{ i.tipo }}@if (i.quem) { com {{ i.quem }}}</p>
+                        @if (i.obs) { <p class="pre">{{ i.obs }}</p> }
+                        <div class="interview-actions">
+                          @if (i.resultado === 'Aguardando' && !resultLocked()) {
+                            <span>Resultado:</span>
+                            @for (r of ['Aprovado', 'Reprovado', 'Não compareceu']; track r) { <button type="button" class="btn btn-sm btn-soft" (click)="result(i, r)" [disabled]="busy()">{{ r }}</button> }
+                          }
+                          <button type="button" class="btn btn-sm btn-link" (click)="store.modal.set({ kind: 'interview', id: c.id, interviewId: i.id })">{{ i.obs ? 'Editar' : 'Anotar observações' }}</button>
+                        </div>
+                      </li>
+                    }
+                  </ol>
+                  @if (c.status === 'Entrevista agendada') {
+                    <p class="hint-warn">{{ waiting() ? 'Registre o resultado de todas as entrevistas para liberar a decisão.' : 'Nenhuma entrevista foi realizada. Agende outra data ou encerre o processo.' }}</p>
+                  }
+                  @if (c.status === 'Entrevista agendada' || c.status === 'Entrevistado') {
+                    <div class="step-actions"><button type="button" class="btn btn-soft" (click)="schedule()"><i class="bi bi-calendar-plus"></i> Agendar outra entrevista</button></div>
+                  }
+                }
+                @case (3) {
+                  @if (c.status !== 'Entrevistado') {
+                    <p>Candidato aprovado.</p>
+                  } @else {
+                    <p>{{ tally() }} Aprovar o candidato para a vaga?</p>
+                    <div class="step-actions">
+                      @if (confirming() === 'aprovar') {
+                        <span role="alert">Confirma a aprovação?</span>
+                        <button type="button" class="btn btn-soft" (click)="confirming.set('')">Voltar</button>
+                        <button type="button" class="btn btn-primary" (click)="moveTo('Aprovado')" [disabled]="busy()">Confirmar aprovação</button>
+                      } @else {
+                        <button type="button" class="btn btn-primary" (click)="confirming.set('aprovar')">Aprovar candidato</button>
+                        <button type="button" class="btn btn-soft" (click)="close('Não admitido')">Não admitir</button>
+                      }
+                    </div>
+                  }
+                }
+                @case (4) {
+                  @if (c.status === 'Aprovado') {
+                    <p>Quando a contratação for concluída, registre a admissão.</p>
+                    <div class="step-actions">
+                      @if (confirming() === 'admitir') {
+                        <span role="alert">Depois disso, só o administrador reabre o cadastro.</span>
+                        <button type="button" class="btn btn-soft" (click)="confirming.set('')">Voltar</button>
+                        <button type="button" class="btn btn-primary" (click)="moveTo('Admitido')" [disabled]="busy()">Confirmar admissão</button>
+                      } @else {
+                        <button type="button" class="btn btn-primary" (click)="confirming.set('admitir')">Registrar admissão</button>
+                      }
+                    </div>
+                  } @else {
+                    <p>Contratação concluída.</p>
+                    @if (store.isAdmin()) {
+                      <div class="step-actions">
+                        @if (confirming() === 'reabrir-admissao') {
+                          <label class="reason">Motivo da reabertura (fica no histórico)
+                            <input type="text" class="form-control" maxlength="200" [value]="reason()" (input)="reason.set($any($event.target).value)" />
+                          </label>
+                          <button type="button" class="btn btn-sm btn-soft" (click)="confirming.set(''); reason.set('')">Voltar</button>
+                          <button type="button" class="btn btn-sm btn-primary" (click)="moveTo('Triagem', reason())" [disabled]="busy() || reason().trim().length < 5">Confirmar reabertura</button>
+                        } @else {
+                          <button type="button" class="btn btn-sm btn-link" (click)="confirming.set('reabrir-admissao')">Reabrir cadastro (volta para triagem)</button>
+                        }
+                      </div>
+                    }
+                  }
+                }
+              }
+            </div>
+          }
+        </li>
+      }
+    </ol>
+    @if (canClose()) {
+      <div class="exit-group"><span>Encerrar o processo:</span>
+        @for (exit of exits; track exit) { <button type="button" class="btn btn-sm btn-link" (click)="close(exit)">{{ exitLabel[exit] }}</button> }
+      </div>
+    }
+  </section>
+
+  <div class="segmented" role="tablist">
+    @for (t of tabs(); track t.id) {
+      <button type="button" role="tab" [attr.aria-selected]="tab() === t.id" (click)="tab.set(t.id)">{{ t.label }}</button>
+    }
+  </div>
+
+  <div role="tabpanel">
+    @switch (tab()) {
+      @case ('curriculo') {
+        @if (c.arquivoId) {
+          <div class="file-bar">
+            <span><i class="bi bi-paperclip"></i> {{ c.arquivo }}</span>
+            <span>
+              <a class="btn btn-sm btn-link" [href]="fileUrl()" target="_blank" rel="noopener">{{ kind() === 'doc' ? 'Baixar' : 'Abrir em nova aba' }}</a>
+              @if (full()) { <label class="btn btn-sm btn-soft">Trocar arquivo<input type="file" class="visually-hidden" [accept]="accept" (change)="attach($any($event.target))" /></label> }
+            </span>
+          </div>
+          @switch (kind()) {
+            @case ('pdf') { <iframe class="viewer" [src]="frameUrl()" title="Currículo de {{ c.nome }}"></iframe> }
+            @case ('image') { <img class="viewer-image" [src]="fileUrl()" alt="Currículo de {{ c.nome }}" /> }
+            @default { <p class="empty-note">Arquivos do Word não abrem na tela. Use “Baixar”.</p> }
+          }
+        } @else {
+          <p class="empty-note">Nenhum arquivo anexado. O anexo é feito no passo 1, Cadastro.</p>
+        }
+      }
+      @case ('perfil') {
+        <dl class="facts">
+          <div><dt>Escolaridade</dt><dd>{{ c.escolaridade }}</dd></div>
+          <div><dt>Disponibilidade</dt><dd>{{ c.disponibilidade || 'Não informada' }}</dd></div>
+          <div><dt>Pretensão salarial</dt><dd>{{ c.salario || 'Não informada' }}</dd></div>
+          <div><dt>Recebido em</dt><dd>{{ brDate(c.recebido) }} ({{ c.origem }})</dd></div>
+          <div class="wide"><dt>Palavras-chave</dt><dd>@for (k of keywords(); track $index) { <span class="tag">{{ k }}</span> } @empty { Nenhuma }</dd></div>
+          <div class="wide"><dt>Resumo da experiência</dt><dd class="pre">{{ c.resumo || 'Não informado' }}</dd></div>
+          @if (c.obs && !exited()) { <div class="wide"><dt>Observação da situação</dt><dd class="pre">{{ c.obs }}</dd></div> }
+        </dl>
+        @if (store.isAdmin()) {
+          <div class="danger-zone">
+            @if (confirming() === 'excluir') {
+              <span role="alert">Excluir {{ c.nome }} e o currículo? Isso não pode ser desfeito.</span>
+              <button type="button" class="btn btn-sm btn-soft" (click)="confirming.set('')">Manter</button>
+              <button type="button" class="btn btn-sm btn-primary" (click)="remove()">Excluir definitivamente</button>
+            } @else {
+              <button type="button" class="btn btn-sm btn-link" (click)="confirming.set('excluir')"><i class="bi bi-trash3"></i> Excluir candidato</button>
+            }
+          </div>
+        }
+      }
+      @case ('historico') {
+        <ol class="history">
+          @for (h of c.historico; track $index) { <li><strong>{{ h.texto }}</strong><small>{{ brDate(h.quando) }} às {{ time(h.quando) }}, por {{ h.quem }}</small></li> }
+          @empty { <li class="empty-note">Sem registros.</li> }
+        </ol>
+      }
+    }
+  </div>
+</article>

@@ -1,0 +1,17 @@
+<main class="login">
+  <header class="hero">
+    <h1>A.M RH</h1>
+    <p>Quem se candidatou, em que ponto está e por quê.</p>
+  </header>
+  <form class="login-form" (ngSubmit)="enter()">
+    <label class="form-label">Usuário
+      <input class="form-control form-control-lg" name="user" [(ngModel)]="user" autocomplete="username" autocapitalize="none" maxlength="50" required autofocus />
+    </label>
+    <label class="form-label">Senha
+      <input class="form-control form-control-lg" type="password" name="password" [(ngModel)]="password" autocomplete="current-password" maxlength="128" required />
+    </label>
+    @if (error()) { <p class="alert alert-danger py-2" role="alert">{{ error() }}</p> }
+    <button class="btn btn-primary btn-lg" [disabled]="busy()">{{ busy() ? 'Entrando…' : 'Entrar' }}</button>
+  </form>
+  <p class="login-hint">Esqueceu a senha? Peça uma nova ao administrador.</p>
+</main>

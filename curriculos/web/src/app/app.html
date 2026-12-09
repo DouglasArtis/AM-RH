@@ -1,0 +1,35 @@
+@if (store.user() === null) {
+  <app-login />
+} @else if (store.user()?.trocarSenha) {
+  <app-password [forced]="true" />
+} @else if (store.user()) {
+  <div class="shell">
+    <app-nav />
+    <main class="content frame">
+      @if (store.loadError()) {
+        <div class="alert alert-danger m-3" role="alert">{{ store.loadError() }}
+          <button class="btn btn-sm btn-outline-danger ms-2" (click)="store.reload()">Tentar novamente</button></div>
+      }
+      <router-outlet />
+    </main>
+  </div>
+  <!-- "track m" cria uma janela nova a cada abertura, mesmo durante a saída da anterior. -->
+  @for (m of store.modal() ? [store.modal()!] : []; track m) {
+    @switch (m.kind) {
+      @case ('password') { <app-password /> }
+      @case ('profile') { <app-profile-sheet [id]="$any(m).id" /> }
+      @case ('status') { <app-status-dialog [id]="$any(m).id" [status]="$any(m).status" /> }
+      @case ('interview') { <app-interview-dialog [id]="$any(m).id" [interviewId]="$any(m).interviewId" /> }
+    }
+  }
+} @else {
+  <p class="loading" role="status">Carregando…</p>
+}
+<div class="toast-area" role="status" aria-live="polite">
+  @if (store.toast(); as t) {
+    <div class="toast-card" [class.error]="t.error">
+      <i class="bi" [class.bi-check-circle-fill]="!t.error" [class.bi-exclamation-triangle-fill]="t.error"></i>
+      <span>{{ t.text }}</span>
+    </div>
+  }
+</div>

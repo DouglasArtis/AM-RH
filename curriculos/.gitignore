@@ -1,0 +1,7 @@
+node_modules/
+.angular/
+bin/
+obj/
+App_Data/
+__pycache__/
+appsettings.Production.json

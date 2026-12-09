@@ -1,0 +1,112 @@
+<dialog appModal class="sheet" (cancel)="$event.preventDefault(); close()" aria-labelledby="profile-title">
+  <form #f="ngForm" (ngSubmit)="save(f)" novalidate>
+    <header>
+      <h2 id="profile-title">{{ id() ? 'Editar candidato' : 'Novo candidato' }}</h2>
+      <button type="button" class="btn-close" aria-label="Fechar" (click)="close()"></button>
+    </header>
+    @if (!id()) {
+      <ol class="wizard" aria-label="Passos do cadastro">
+        @for (name of steps; track name; let i = $index) {
+          <li><button type="button" (click)="go(i)" [disabled]="i > unlocked()" [attr.aria-current]="step() === i ? 'step' : null">
+            <b aria-hidden="true">{{ i + 1 }}</b> <span>{{ name }}</span></button></li>
+        }
+      </ol>
+    }
+    <div class="body">
+      @if (!id() && step() === 0) {
+        <label class="drop" [class.over]="over()" (dragover)="$event.preventDefault(); over.set(true)" (dragleave)="over.set(false)" (drop)="drop($event)">
+          <i class="bi" [class.bi-file-earmark-arrow-up]="!file()" [class.bi-file-earmark-check]="file()"></i>
+          <strong>{{ file()?.name ?? 'Arraste o currículo aqui' }}</strong>
+          <small>{{ fileNote() || 'ou clique para escolher (PDF, Word ou foto, até 10 MB)' }}</small>
+          <input type="file" [accept]="accept" (change)="pick($any($event.target).files?.[0])" />
+        </label>
+        <p class="small text-body-secondary mt-2">Currículo em papel: tire uma foto ou digitalize e anexe.</p>
+      }
+      @if (id() || step() === 1) {
+      <fieldset class="row g-3">
+        <legend>Contato</legend>
+        <label class="col-12 form-label">Nome completo *
+          <input class="form-control" name="nome" [(ngModel)]="p.nome" required pattern=".*\S.*" maxlength="150" autocomplete="off" /></label>
+        <label class="col-sm-6 form-label">Telefone *
+          <input class="form-control" name="telefone" type="tel" [(ngModel)]="p.telefone" required pattern=".*\d.*" maxlength="40" autocomplete="off" /></label>
+        <label class="col-sm-6 form-label">E-mail
+          <input class="form-control" name="email" type="email" [(ngModel)]="p.email" maxlength="150" autocomplete="off" /></label>
+        @if (duplicate(); as d) {
+          <p class="col-12 m-0 mt-2 hint-warn"><i class="bi bi-exclamation-circle"></i> {{ d.nome }} já está cadastrado com este telefone.
+            <button type="button" class="btn btn-link p-0 align-baseline" (click)="openExisting(d.id)">Abrir cadastro</button></p>
+        }
+        <label class="col-12 form-label">Cidade ou bairro
+          <input class="form-control" name="cidade" [(ngModel)]="p.cidade" list="cidades" maxlength="100" /></label>
+      </fieldset>
+      }
+      @if (id() || step() === 2) {
+      <fieldset class="row g-3">
+        <legend>Vaga</legend>
+        <fieldset class="col-12">
+          <legend class="form-label fs-6 mb-1">Cargos pretendidos * <small class="text-body-secondary fw-normal">marque todos em que o candidato se encaixa</small></legend>
+          @if (oldCargo && !p.cargos.length) { <p class="hint-warn m-0 mb-2"><i class="bi bi-info-circle"></i> Cargo digitado antes: {{ oldCargo }}. Marque as caixinhas correspondentes.</p> }
+          <div class="chips" role="group" aria-label="Cargos pretendidos">
+            @for (g of cargoList(); track g) {
+              <label><input type="checkbox" [name]="'cargo-' + g" [checked]="p.cargos.includes(g)" (change)="toggleCargo(g, $any($event.target).checked)" /><span>{{ g }}</span></label>
+            }
+          </div>
+        </fieldset>
+        <label class="col-sm-6 form-label">Recebido em *
+          <input class="form-control" name="recebido" type="date" [(ngModel)]="p.recebido" required /></label>
+        <label class="col-sm-6 form-label">Origem
+          <select class="form-select" name="origem" [(ngModel)]="p.origem">@for (o of store.options().origens; track o) { <option>{{ o }}</option> }</select></label>
+        <label class="col-sm-6 form-label">Pretensão salarial
+          <input class="form-control" name="salario" [(ngModel)]="p.salario" inputmode="decimal" maxlength="50" /></label>
+        <label class="col-sm-6 form-label">Disponibilidade
+          <input class="form-control" name="disponibilidade" [(ngModel)]="p.disponibilidade" placeholder="Ex.: imediata, 2º turno" maxlength="100" /></label>
+      </fieldset>
+      <fieldset class="row g-3">
+        <legend>Perfil</legend>
+        <label class="col-12 form-label">Escolaridade
+          <select class="form-select" name="escolaridade" [(ngModel)]="p.escolaridade">@for (o of store.options().escolaridades; track o) { <option>{{ o }}</option> }</select></label>
+        <label class="col-12 form-label">Palavras-chave
+          <input class="form-control" name="palavras" [(ngModel)]="p.palavras" placeholder="Ex.: Excel, empilhadeira, CNH B" maxlength="500" /></label>
+        <label class="col-12 form-label">Resumo da experiência
+          <textarea class="form-control" name="resumo" [(ngModel)]="p.resumo" rows="3" maxlength="4000"></textarea></label>
+      </fieldset>
+      }
+      @if (!id() && step() === 3) {
+        <dl class="facts review">
+          <div class="wide"><dt>Currículo</dt><dd>{{ file()?.name }}</dd></div>
+          <div class="wide"><dt>Nome</dt><dd>{{ p.nome }}</dd></div>
+          <div><dt>Telefone</dt><dd>{{ p.telefone }}</dd></div>
+          <div><dt>E-mail</dt><dd>{{ p.email || 'Não informado' }}</dd></div>
+          <div><dt>Cidade ou bairro</dt><dd>{{ p.cidade || 'Não informado' }}</dd></div>
+          <div><dt>Cargo pretendido</dt><dd>{{ cargoText() }}</dd></div>
+          <div><dt>Recebido em</dt><dd>{{ brDate(p.recebido) }} ({{ p.origem }})</dd></div>
+          <div><dt>Escolaridade</dt><dd>{{ p.escolaridade }}</dd></div>
+          <div><dt>Pretensão salarial</dt><dd>{{ p.salario || 'Não informada' }}</dd></div>
+          <div><dt>Disponibilidade</dt><dd>{{ p.disponibilidade || 'Não informada' }}</dd></div>
+          <div class="wide"><dt>Palavras-chave</dt><dd>{{ p.palavras || 'Nenhuma' }}</dd></div>
+          <div class="wide"><dt>Resumo da experiência</dt><dd class="pre">{{ p.resumo || 'Não informado' }}</dd></div>
+        </dl>
+      }
+      <datalist id="cidades">@for (v of values('cidade'); track v) { <option [value]="v"></option> }</datalist>
+    </div>
+    <footer>
+      @if (error()) { <p class="text-danger w-100 m-0" role="alert">{{ error() }}</p> }
+      @if (leaving()) {
+        <span class="me-auto fw-semibold" role="alert">Descartar o que você preencheu?</span>
+        <button type="button" class="btn btn-soft" (click)="leaving.set(false)">Continuar editando</button>
+        <button type="button" class="btn btn-primary" (click)="discard()">Descartar</button>
+      } @else if (id()) {
+        <button type="button" class="btn btn-soft" (click)="close()">Cancelar</button>
+        <button class="btn btn-primary" [disabled]="busy()">{{ busy() ? 'Salvando…' : 'Salvar alterações' }}</button>
+      } @else {
+        @if (step() < 3) { <button type="button" class="btn btn-link me-auto" (click)="close()">Cancelar</button> }
+        @if (step() > 0) { <button type="button" class="btn btn-soft" (click)="go(step() - 1)">Voltar</button> }
+        @if (step() < 3) {
+          <button class="btn btn-primary">Continuar</button>
+        } @else {
+          <button type="button" class="btn btn-soft" (click)="create(false)" [disabled]="busy()">Salvar sem enviar</button>
+          <button class="btn btn-primary" [disabled]="busy()">{{ busy() ? 'Salvando…' : 'Salvar e enviar para triagem' }}</button>
+        }
+      }
+    </footer>
+  </form>
+</dialog>

@@ -1,0 +1,25 @@
+<div class="page narrow">
+  <header class="page-head"><div><h1>Agenda</h1><p>Todas as entrevistas e testes.</p></div></header>
+  <div class="segmented" role="tablist">
+    @for (v of views(); track v.id) { <button type="button" role="tab" [attr.aria-selected]="view() === v.id" (click)="view.set(v.id)">{{ v.label }} ({{ v.total }})</button> }
+  </div>
+  @for (group of groups(); track group.day) {
+    <section class="panel">
+      <h2>{{ group.label }}</h2>
+      <ul class="timeline">
+        @for (x of group.items; track x.candidate.id + '-' + x.interview.id) {
+          <li class="with-action">
+            <a [routerLink]="['/candidatos', x.candidate.id]">
+              <time>{{ time(x.interview.data) }}</time>
+              <span><strong>{{ x.candidate.nome }}</strong><small>{{ x.interview.tipo }}@if (x.interview.quem) { com {{ x.interview.quem }}}</small></span>
+            </a>
+            <button type="button" class="btn btn-sm btn-soft" (click)="store.modal.set({ kind: 'interview', id: x.candidate.id, interviewId: x.interview.id })">
+              {{ view() === 'pendentes' ? 'Registrar resultado' : view() === 'concluidas' ? x.interview.resultado : 'Editar' }}</button>
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    <p class="empty-note panel">{{ view() === 'pendentes' ? 'Nenhum resultado pendente.' : 'Nenhuma entrevista aqui. Para agendar, abra um candidato.' }}</p>
+  }
+</div>
