@@ -133,7 +133,7 @@ As regras mais importantes também estão no banco (CHECK e chaves estrangeiras)
 
 Todos podem ser executados mais de uma vez. Não renomeie o motivo "Outro": o sistema depende dele. Situações e resultados de entrevista têm regra no código e não são editáveis por script.
 
-## Rodar na sua máquina
+## Rodar na máquina local para testes
 
 ### 1. O que precisa
 
@@ -162,105 +162,6 @@ No PowerShell, dentro da pasta do projeto, um comando de cada vez:
 
 Abra http://localhost:5039 e entre com o administrador criado. Em Usuários, crie os acessos do RH e da recepção: o sistema mostra uma senha temporária, trocada no primeiro acesso.
 Os arquivos anexados ficam em `api/App_Data`.
-
-## Publicar no servidor da empresa (IIS)
-
-Esta seção leva do servidor vazio até o A.M RH funcionando em `https://rh.empresa.local`. O A.M EPI é outro sistema, com outro banco,
-outro site no IIS e outro endereço (`epi.empresa.local`). Os dois podem ficar no mesmo servidor sem se misturar, porque o IIS separa os sites pelo nome
-digitado no navegador. Troque os valores entre `<` e `>` pelos da sua empresa. Os exemplos usam `empresa.local` como domínio interno,
-`C:\Sites` para o código e `D:\Dados` para os arquivos enviados.
-
-| O que | A.M RH | A.M EPI |
-|---|---|---|
-| Endereço (DNS) | `rh.empresa.local` | `epi.empresa.local` |
-| Site e pool no IIS | `AMRH` | `AMEPI` |
-| Pasta do código | `C:\Sites\AMRH` | `C:\Sites\AMEPI` |
-| Pasta dos arquivos | `D:\Dados\AMRH` | `D:\Dados\AMEPI` |
-| Banco de dados | `AMRH` | `AMEPI` |
-| Conta do pool no SQL Server | `IIS APPPOOL\AMRH` | `IIS APPPOOL\AMEPI` |
-
-### 1. Preparar o servidor (uma vez para os dois sistemas)
-
-1. Instale o IIS. No Windows Server, no PowerShell como administrador:
-
-       Install-WindowsFeature Web-Server, Web-Mgmt-Console -IncludeManagementTools
-
-2. Instale o **ASP.NET Core Hosting Bundle 10** (baixe em dotnet.microsoft.com, na página de downloads do .NET 10, em "Hosting Bundle").
-   Instale depois do IIS e, ao terminar, rode `iisreset`. Para conferir: `dotnet --list-runtimes` deve listar `Microsoft.AspNetCore.App 10.`.
-3. Instale o SQL Server (a edição Express serve) e o SQL Server Management Studio (SSMS). Os dois sistemas usam a mesma instância, cada um com o seu banco.
-4. Libere a porta 443 no firewall do Windows do servidor, se ainda não estiver liberada.
-
-### 2. Criar o endereço (DNS)
-
-Cada sistema precisa de um nome próprio apontando para o servidor. Peça ao responsável pelo DNS da empresa, ou crie no servidor DNS (PowerShell no servidor DNS):
-
-    Add-DnsServerResourceRecordA -ZoneName "<empresa.local>" -Name "rh" -IPv4Address "<IP do servidor>"
-    Add-DnsServerResourceRecordA -ZoneName "<empresa.local>" -Name "epi" -IPv4Address "<IP do servidor>"
-
-Os dois nomes apontam para o mesmo IP. Se o servidor já tem um nome no DNS, dá para usar registro CNAME em vez de A
-(`Add-DnsServerResourceRecordCName ... -HostNameAlias "<servidor>.<empresa.local>"`). Num computador da rede, confira com
-`nslookup rh.empresa.local` (deve mostrar o IP do servidor). Se o nome ainda não responde, rode `ipconfig /flushdns` nesse computador.
-Para um teste rápido sem DNS, acrescente a linha `<IP do servidor>  rh.empresa.local` ao arquivo `C:\Windows\System32\drivers\etc\hosts` do computador de teste.
-
-### 3. Certificado HTTPS
-
-O sistema exige HTTPS: o cookie de login só trafega por conexão segura, então sem certificado o login não funciona.
-
-1. Gere o certificado com a autoridade certificadora interna da empresa. No IIS Manager, clique no servidor, abra **Certificados do Servidor**
-   e escolha **Criar Certificado de Domínio**, com o nome comum `rh.empresa.local`. Faça o mesmo para `epi.empresa.local`, ou peça um único certificado que
-   liste os dois nomes (campo SAN) ou um certificado curinga `*.<empresa.local>`.
-2. Computadores do domínio já confiam na autoridade interna. Em computador fora do domínio, instale o certificado raiz da empresa, senão o navegador avisa que a conexão não é segura.
-3. Não use certificado autoassinado em produção: cada computador teria de aceitá-lo manualmente.
-
-### 4. Banco de dados
-
-No SSMS, conectado ao servidor com a conta de administrador do SQL Server, execute os scripts da pasta `banco`:
-
-| Ordem | Script | O que faz |
-|---|---|---|
-| 1 | `01_criar_banco.sql` | cria o banco `AMRH` |
-| 2 | `02_criar_tabelas.sql` | cria as tabelas |
-| 3 | `03_dados_iniciais.sql` | preenche as listas (escolaridade, origem, motivos, tipos de entrevista) |
-| 4 | `07_cargos.sql` | cria a lista de cargos (as caixinhas) e a ligação com os candidatos |
-| 5 | `04_permissoes_iis.sql` | cria o papel da aplicação e dá acesso à conta do pool |
-
-Banco que já existia antes do perfil Recepcionista: execute também `06_perfil_recepcionista.sql`.
-
-O script `04_permissoes_iis.sql` cria o papel `amrh_aplicacao` com o mínimo necessário (ler as listas, gravar os cadastros, só incluir na auditoria) e dá esse papel
-à conta do pool. Antes de executar, confira a linha `DECLARE @conta sysname = N'IIS APPPOOL\AMRH';`:
-
-- SQL Server e IIS na mesma máquina: deixe `IIS APPPOOL\AMRH` (o nome do pool que você vai criar no passo 5).
-- SQL Server em outra máquina: o pool precisa de uma conta de domínio. Use `<DOMINIO>\<conta_do_pool>` (e configure essa conta como identidade do pool),
-  ou `<DOMINIO>\<SERVIDORWEB>$` (a conta do computador, quando o pool usa NetworkService).
-
-### 5. Criar a pasta, o pool e o site no IIS
-
-No PowerShell como administrador (o módulo `WebAdministration` vem com o IIS):
-
-    Import-Module WebAdministration
-
-    # Pastas: uma para o código e outra, fora do site, para os arquivos enviados.
-    New-Item -ItemType Directory -Force "C:\Sites\AMRH", "D:\Dados\AMRH"
-
-    # Pool sem código gerenciado (o .NET é carregado pelo Hosting Bundle).
-    New-WebAppPool -Name "AMRH"
-    Set-ItemProperty "IIS:\AppPools\AMRH" -Name managedRuntimeVersion -Value ""
-
-    # Site com o nome DNS no binding. O site fica na raiz do endereço, nunca em subpasta.
-    New-Website -Name "AMRH" -PhysicalPath "C:\Sites\AMRH" -ApplicationPool "AMRH" -HostHeader "rh.empresa.local" -Port 80
-
-    # HTTPS com SNI (permite dois sites na porta 443 do mesmo IP, cada um com o seu certificado).
-    New-WebBinding -Name "AMRH" -Protocol https -Port 443 -HostHeader "rh.empresa.local" -SslFlags 1
-    $cert = Get-ChildItem Cert:\LocalMachine\My | Where-Object { $_.Subject -like "*rh.empresa.local*" -or $_.DnsNameList.Unicode -contains "rh.empresa.local" } | Select-Object -First 1
-    (Get-WebBinding -Name "AMRH" -Protocol https).AddSslCertificate($cert.Thumbprint, "My")
-
-    # Permissões: o pool lê o código e grava na pasta de dados.
-    icacls "C:\Sites\AMRH" /grant "IIS AppPool\AMRH:(OI)(CI)RX"
-    icacls "D:\Dados\AMRH" /grant "IIS AppPool\AMRH:(OI)(CI)M"
-
-Se preferir a interface: no IIS Manager, **Pools de Aplicativos > Adicionar** (nome `AMRH`, versão do .NET CLR **Sem Código Gerenciado**),
-depois **Sites > Adicionar Site** (nome `AMRH`, o pool criado, a pasta `C:\Sites\AMRH`, tipo `https`, nome do host `rh.empresa.local`, o certificado e
-**Exigir Indicação de Nome de Servidor**). Mantenha também um binding `http` na porta 80 com o mesmo nome de host: ele só serve para redirecionar quem digitar `http://`.
 
 ### 6. Publicar o código
 
@@ -317,26 +218,6 @@ O sistema mostra uma senha temporária para cada pessoa, e ela escolhe a definit
 
 Para voltar à versão anterior, mantenha uma cópia da pasta `publicar` anterior e repita os passos 2, 4 e 5 com ela. Scripts SQL já executados continuam valendo.
 
-## Backup e restauração
-
-Guarde o banco e a pasta de dados juntos, porque um aponta para o outro (os currículos ficam na pasta, o caminho de cada um fica no banco). Uma cópia só do banco deixa cadastros apontando para arquivos que não existem.
-
-    BACKUP DATABASE AMRH TO DISK = N'<D:\Backup\AMRH.bak>' WITH INIT, CHECKSUM;
-
-O SQL Server Express não agenda tarefas. Use o Agendador de Tarefas do Windows para rodar todo dia, fora do horário de uso, um script PowerShell como este
-(precisa do `sqlcmd`, que vem nas ferramentas de linha de comando do SQL Server):
-
-    $dia = Get-Date -Format "yyyy-MM-dd"
-    sqlcmd -S "<servidor>\<instancia>" -E -Q "BACKUP DATABASE AMRH TO DISK = N'D:\Backup\AMRH_$dia.bak' WITH INIT, CHECKSUM"
-    robocopy "D:\Dados\AMRH" "D:\Backup\AMRH_dados_$dia" /E /NFL /NDL
-    # Apaga cópias com mais de 30 dias.
-    Get-ChildItem D:\Backup\AMRH* | Where-Object LastWriteTime -lt (Get-Date).AddDays(-30) | Remove-Item -Recurse -Force
-
-Copie a pasta `D:\Backup` para outro computador ou unidade de rede: backup no mesmo disco não protege contra a perda do disco.
-
-Para restaurar: crie o arquivo `app_offline.htm` no site, execute `RESTORE DATABASE AMRH FROM DISK = N'<arquivo.bak>' WITH REPLACE;`, copie a pasta de dados
-da mesma data de volta para `D:\Dados\AMRH` e apague o `app_offline.htm`. Teste a restauração pelo menos uma vez, em outro banco, antes de precisar dela.
-
 ## Segurança
 
 | Item | Como está |
@@ -380,15 +261,6 @@ Precisa de Node.js 22.22.3 ou mais novo (ou 24.15+):
     npx ng build      (grava as telas em api/wwwroot)
 
 Depois de `ng build`, publique de novo (seção "Atualizar uma versão").
-
-## Testes
-
-O teste automático usa um banco simulado (um arquivo JSON): cobre telas, regras, perfis, cargos, presença de outra pessoa, confirmações, conflito de versão e segurança, mas não o SQL.
-O SQL é provado pelo comando `verificar-banco`, em um banco de verdade.
-
-    dotnet build testes/Simulado
-    pip install playwright && playwright install chromium
-    python testes/e2e.py
 
 ## Ainda não tem
 
